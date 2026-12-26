@@ -1,0 +1,312 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin", "owner", "editor"] },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "addedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Download category with display name, icon key, and pastel card color token.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "slug": { "type": "string", "pattern": "^[a-z0-9\\-]+$", "maxLength": 48 },
+        "icon": { "type": "string", "maxLength": 32 },
+        "color": { "type": "string", "maxLength": 24 },
+        "order": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "slug", "icon", "color", "order", "createdAt"]
+    },
+    "DownloadFile": {
+      "title": "DownloadFile",
+      "description": "Public file or app entry available for login-free download.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "slug": { "type": "string", "pattern": "^[a-z0-9\\-]+$", "maxLength": 140 },
+        "categoryId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "categoryName": { "type": "string", "maxLength": 48 },
+        "version": { "type": "string", "maxLength": 32 },
+        "format": { "type": "string", "maxLength": 20 },
+        "sizeBytes": { "type": "number" },
+        "sizeLabel": { "type": "string", "maxLength": 24 },
+        "downloadUrl": { "type": "string", "maxLength": 1000 },
+        "fileName": { "type": "string", "maxLength": 180 },
+        "iconStyle": { "type": "string", "maxLength": 32 },
+        "iconImage": { "type": "string", "maxLength": 120000 },
+        "bannerImage": { "type": "string", "maxLength": 180000 },
+        "gallery": { "type": "array", "description": "Up to 6 preview image URLs or compact data URLs." },
+        "description": { "type": "string", "maxLength": 4000 },
+        "whatsNew": { "type": "string", "maxLength": 2000 },
+        "installHelp": { "type": "string", "maxLength": 2000 },
+        "tags": { "type": "array", "description": "Up to 8 short search tags." },
+        "featured": { "type": "boolean" },
+        "popular": { "type": "boolean" },
+        "isNew": { "type": "boolean" },
+        "downloads": { "type": "number" },
+        "views": { "type": "number" },
+        "likes": { "type": "number" },
+        "ratingSum": { "type": "number" },
+        "ratingCount": { "type": "number" },
+        "mirrorLinks": { "type": "array", "description": "Up to 5 mirror download link objects." },
+        "versionHistory": { "type": "array", "description": "Up to 10 version changelog entries." },
+        "sha256": { "type": "string", "maxLength": 80 },
+        "verifiedDate": { "type": "string", "maxLength": 32 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title", "slug", "categoryId", "categoryName", "version", "format",
+        "sizeBytes", "sizeLabel", "downloadUrl", "fileName", "iconStyle",
+        "description", "featured", "popular", "isNew",
+        "downloads", "views", "likes", "ratingSum", "ratingCount",
+        "createdBy", "createdAt", "updatedAt"
+      ]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Public guest rating and review for a file (no PII stored).",
+      "type": "object",
+      "properties": {
+        "fileId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fileId", "authorName", "rating", "comment", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Site-wide announcement and pop-up notification customizable by admin.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 360 },
+        "type": { "type": "string", "enum": ["new_file", "update", "promo", "info"] },
+        "targetFileId": { "type": "string", "maxLength": 128 },
+        "ctaLabel": { "type": "string", "maxLength": 40 },
+        "showAsPopup": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "type", "showAsPopup", "active", "createdAt"]
+    },
+    "AdUnit": {
+      "title": "AdUnit",
+      "description": "Configurable ad placement supporting sponsored cards, image banners, AdSense units, custom ad codes, and iframes.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "placement": {
+          "type": "string",
+          "enum": ["top_banner", "between_categories", "file_detail_inline", "download_interstitial", "footer_banner", "sticky_bottom"]
+        },
+        "adType": {
+          "type": "string",
+          "enum": ["sponsored", "image_banner", "adsense", "html_code", "iframe_url"]
+        },
+        "network": { "type": "string", "maxLength": 40 },
+        "headline": { "type": "string", "maxLength": 120 },
+        "body": { "type": "string", "maxLength": 280 },
+        "ctaText": { "type": "string", "maxLength": 40 },
+        "targetUrl": { "type": "string", "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 120000 },
+        "sponsorName": { "type": "string", "maxLength": 60 },
+        "adCode": { "type": "string", "maxLength": 10000 },
+        "adsenseSlotId": { "type": "string", "maxLength": 40 },
+        "adsenseFormat": { "type": "string", "maxLength": 32 },
+        "embedUrl": { "type": "string", "maxLength": 1000 },
+        "deviceTarget": {
+          "type": "string",
+          "enum": ["all", "desktop", "mobile"]
+        },
+        "codeHeight": { "type": "number" },
+        "dismissible": { "type": "boolean" },
+        "hideLabel": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "impressions": { "type": "number" },
+        "clicks": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "placement", "headline", "body", "ctaText", "targetUrl", "active", "updatedAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global site, ad timer, notification popup, and SEO configuration.",
+      "type": "object",
+      "properties": {
+        "siteName": { "type": "string", "maxLength": 60 },
+        "tagline": { "type": "string", "maxLength": 160 },
+        "mainLogoUrl": { "type": "string", "maxLength": 100000 },
+        "subLogoUrl": { "type": "string", "maxLength": 60000 },
+        "footerCopyright": { "type": "string", "maxLength": 120 },
+        "developerCredit": { "type": "string", "maxLength": 120 },
+        "defaultTheme": { "type": "string", "enum": ["light", "dark"] },
+        "adCountdownSeconds": { "type": "number" },
+        "enableAds": { "type": "boolean" },
+        "adSkipButtonEnabled": { "type": "boolean" },
+        "adsensePublisherId": { "type": "string", "maxLength": 40 },
+        "adAutoAdsEnabled": { "type": "boolean" },
+        "adsTxtContent": { "type": "string", "maxLength": 5000 },
+        "adHeadMetaTags": { "type": "string", "maxLength": 4000 },
+        "adCustomGlobalCode": { "type": "string", "maxLength": 10000 },
+        "enableVisitPopup": { "type": "boolean" },
+        "maintenanceMode": { "type": "boolean" },
+        "seoTitle": { "type": "string", "maxLength": 80 },
+        "seoDescription": { "type": "string", "maxLength": 200 },
+        "seoKeywords": { "type": "string", "maxLength": 260 },
+        "seoCanonicalUrl": { "type": "string", "maxLength": 300 },
+        "seoOgImage": { "type": "string", "maxLength": 120000 },
+        "seoGoogleVerification": { "type": "string", "maxLength": 160 },
+        "seoBingVerification": { "type": "string", "maxLength": 160 },
+        "seoTwitterHandle": { "type": "string", "maxLength": 60 },
+        "seoAllowIndex": { "type": "boolean" },
+        "seoAllowFollow": { "type": "boolean" },
+        "socialYoutube": { "type": "string", "maxLength": 300 },
+        "socialTelegram": { "type": "string", "maxLength": 300 },
+        "socialFacebook": { "type": "string", "maxLength": 300 },
+        "socialTiktok": { "type": "string", "maxLength": 300 },
+        "socialInstagram": { "type": "string", "maxLength": 300 },
+        "enableCookieBanner": { "type": "boolean" },
+        "enableAdBlockNotice": { "type": "boolean" },
+        "defaultLanguage": { "type": "string", "enum": ["en", "bn"] },
+        "contactEmail": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["siteName", "seoTitle", "seoDescription", "adCountdownSeconds", "enableAds", "enableVisitPopup", "updatedAt"]
+    },
+    "SiteStats": {
+      "title": "SiteStats",
+      "description": "Aggregate counters incremented on guest visits, downloads, views, and reviews.",
+      "type": "object",
+      "properties": {
+        "totalVisits": { "type": "number" },
+        "totalDownloads": { "type": "number" },
+        "totalViews": { "type": "number" },
+        "totalReviews": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["totalVisits", "totalDownloads", "totalViews", "totalReviews"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Non-PII activity event recorded for admin monitoring and CSV reporting.",
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": ["visit", "view_file", "download", "review", "like", "search", "admin_upload", "admin_update", "admin_delete"]
+        },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "targetTitle": { "type": "string", "maxLength": 160 },
+        "deviceType": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "targetId", "targetTitle", "deviceType", "createdAt"]
+    },
+    "BrokenReport": {
+      "title": "BrokenReport",
+      "description": "Private visitor report flagging a broken or dead download link for admin review.",
+      "type": "object",
+      "properties": {
+        "fileId": { "type": "string", "maxLength": 128 },
+        "fileTitle": { "type": "string", "maxLength": 140 },
+        "reason": { "type": "string", "maxLength": 64 },
+        "details": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fileId", "fileTitle", "reason", "details", "status", "createdAt"]
+    },
+    "FileRequest": {
+      "title": "FileRequest",
+      "description": "Private visitor request asking admins to publish a new file or tool.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 120 },
+        "categoryName": { "type": "string", "maxLength": 48 },
+        "format": { "type": "string", "maxLength": 24 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["pending", "added", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "categoryName", "format", "notes", "status", "createdAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Private contact inquiry or DMCA takedown request visible only to admins.",
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["contact", "dmca"] },
+        "senderName": { "type": "string", "maxLength": 80 },
+        "senderEmail": { "type": "string", "maxLength": 160 },
+        "subject": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 1500 },
+        "targetUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["kind", "senderName", "senderEmail", "subject", "message", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin UID documents."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Public download categories."
+    },
+    "/files/{fileId}": {
+      "schema": { "$ref": "#/entities/DownloadFile" },
+      "description": "Public file catalog entries."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Guest ratings and reviews linked to files."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Admin-managed broadcast and pop-up notifications."
+    },
+    "/ads/{adId}": {
+      "schema": { "$ref": "#/entities/AdUnit" },
+      "description": "Configurable ad slots rendered across the site."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Global site, ad, notification, and SEO settings."
+    },
+    "/siteStats/{statId}": {
+      "schema": { "$ref": "#/entities/SiteStats" },
+      "description": "Global site visit, download, view, and review counters."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Activity monitoring events for admin reporting."
+    },
+    "/brokenReports/{reportId}": {
+      "schema": { "$ref": "#/entities/BrokenReport" },
+      "description": "Private broken-link reports submitted by visitors."
+    },
+    "/fileRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/FileRequest" },
+      "description": "Private file requests submitted by visitors."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Private contact and DMCA takedown messages visible only to admins."
+    }
+  }
+}

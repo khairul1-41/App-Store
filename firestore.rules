@@ -1,0 +1,465 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBootstrappedOwner() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'lofimusic492@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedOwner() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwnerOrFullAdmin() {
+      return isBootstrappedOwner() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['owner', 'admin']
+      );
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    function isOptStringList(data, key, maxItems) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= maxItems &&
+        (data[key].size() == 0 || data[key][0] is string)
+      );
+    }
+
+    function isOptList(data, key, maxItems) {
+      return !(key in data) || (data[key] is list && data[key].size() <= maxItems);
+    }
+
+    function isOptNonNegNumber(data, key) {
+      return !(key in data) || (data[key] is number && data[key] >= 0);
+    }
+
+    // Validation Blueprints
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['email', 'role', 'addedAt']) &&
+        data.keys().hasOnly(['email', 'role', 'addedAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role in ['admin', 'owner', 'editor'] &&
+        data.addedAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'slug', 'icon', 'color', 'order', 'createdAt']) &&
+        data.keys().hasOnly(['name', 'slug', 'icon', 'color', 'order', 'createdAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 48 &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 48 && data.slug.matches('^[a-z0-9\\-]+$') &&
+        data.icon is string && data.icon.size() >= 1 && data.icon.size() <= 32 &&
+        data.color is string && data.color.size() >= 1 && data.color.size() <= 24 &&
+        data.order is number && data.order >= 0 && data.order <= 9999 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFile(data) {
+      return data.keys().hasAll([
+          'title', 'slug', 'categoryId', 'categoryName', 'version', 'format',
+          'sizeBytes', 'sizeLabel', 'downloadUrl', 'fileName', 'iconStyle',
+          'description', 'featured', 'popular', 'isNew',
+          'downloads', 'views', 'likes', 'ratingSum', 'ratingCount',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'slug', 'categoryId', 'categoryName', 'version', 'format',
+          'sizeBytes', 'sizeLabel', 'downloadUrl', 'fileName', 'iconStyle',
+          'iconImage', 'bannerImage', 'gallery', 'description', 'whatsNew',
+          'installHelp', 'tags', 'featured', 'popular', 'isNew',
+          'downloads', 'views', 'likes', 'ratingSum', 'ratingCount',
+          'mirrorLinks', 'versionHistory', 'sha256', 'verifiedDate',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 140 && data.slug.matches('^[a-z0-9\\-]+$') &&
+        isValidId(data.categoryId) && data.categoryId.size() <= 64 &&
+        data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 48 &&
+        data.version is string && data.version.size() >= 1 && data.version.size() <= 32 &&
+        data.format is string && data.format.size() >= 1 && data.format.size() <= 20 &&
+        data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 100000000000 &&
+        data.sizeLabel is string && data.sizeLabel.size() >= 1 && data.sizeLabel.size() <= 24 &&
+        data.downloadUrl is string && data.downloadUrl.size() <= 1000 &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180 &&
+        data.iconStyle is string && data.iconStyle.size() >= 1 && data.iconStyle.size() <= 32 &&
+        isOptString(data, 'iconImage', 120000) &&
+        isOptString(data, 'bannerImage', 180000) &&
+        isOptStringList(data, 'gallery', 6) &&
+        data.description is string && data.description.size() <= 4000 &&
+        isOptString(data, 'whatsNew', 2000) &&
+        isOptString(data, 'installHelp', 2000) &&
+        isOptStringList(data, 'tags', 8) &&
+        data.featured is bool &&
+        data.popular is bool &&
+        data.isNew is bool &&
+        data.downloads is number && data.downloads >= 0 &&
+        data.views is number && data.views >= 0 &&
+        data.likes is number && data.likes >= 0 &&
+        data.ratingSum is number && data.ratingSum >= 0 &&
+        data.ratingCount is number && data.ratingCount >= 0 &&
+        isOptList(data, 'mirrorLinks', 5) &&
+        isOptList(data, 'versionHistory', 10) &&
+        isOptString(data, 'sha256', 80) &&
+        isOptString(data, 'verifiedDate', 32) &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['fileId', 'authorName', 'rating', 'comment', 'createdAt']) &&
+        data.keys().hasOnly(['fileId', 'authorName', 'rating', 'comment', 'createdAt']) &&
+        isValidId(data.fileId) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+        data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() >= 2 && data.comment.size() <= 600 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['title', 'message', 'type', 'showAsPopup', 'active', 'createdAt']) &&
+        data.keys().hasOnly(['title', 'message', 'type', 'targetFileId', 'ctaLabel', 'showAsPopup', 'active', 'createdAt']) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+        data.message is string && data.message.size() >= 2 && data.message.size() <= 360 &&
+        data.type in ['new_file', 'update', 'promo', 'info'] &&
+        isOptString(data, 'targetFileId', 128) &&
+        isOptString(data, 'ctaLabel', 40) &&
+        data.showAsPopup is bool &&
+        data.active is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAd(data) {
+      return data.keys().hasAll(['name', 'placement', 'headline', 'body', 'ctaText', 'targetUrl', 'active', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'name', 'placement', 'adType', 'network', 'headline', 'body', 'ctaText', 'targetUrl',
+          'imageUrl', 'sponsorName', 'adCode', 'adsenseSlotId', 'adsenseFormat', 'embedUrl',
+          'deviceTarget', 'codeHeight', 'dismissible', 'hideLabel', 'active', 'impressions', 'clicks', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.placement in ['top_banner', 'between_categories', 'file_detail_inline', 'download_interstitial', 'footer_banner', 'sticky_bottom'] &&
+        (!('adType' in data) || data.adType in ['sponsored', 'image_banner', 'adsense', 'html_code', 'iframe_url']) &&
+        isOptString(data, 'network', 40) &&
+        data.headline is string && data.headline.size() <= 120 &&
+        data.body is string && data.body.size() <= 280 &&
+        data.ctaText is string && data.ctaText.size() <= 40 &&
+        data.targetUrl is string && data.targetUrl.size() <= 1000 &&
+        isOptString(data, 'imageUrl', 120000) &&
+        isOptString(data, 'sponsorName', 60) &&
+        isOptString(data, 'adCode', 10000) &&
+        isOptString(data, 'adsenseSlotId', 40) &&
+        isOptString(data, 'adsenseFormat', 32) &&
+        isOptString(data, 'embedUrl', 1000) &&
+        (!('deviceTarget' in data) || data.deviceTarget in ['all', 'desktop', 'mobile']) &&
+        (!('codeHeight' in data) || (data.codeHeight is number && data.codeHeight >= 0 && data.codeHeight <= 600)) &&
+        isOptBool(data, 'dismissible') &&
+        isOptBool(data, 'hideLabel') &&
+        isOptNonNegNumber(data, 'impressions') &&
+        isOptNonNegNumber(data, 'clicks') &&
+        data.active is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll(['siteName', 'seoTitle', 'seoDescription', 'adCountdownSeconds', 'enableAds', 'enableVisitPopup', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'siteName', 'tagline', 'mainLogoUrl', 'subLogoUrl', 'footerCopyright', 'developerCredit', 'defaultTheme',
+          'adCountdownSeconds', 'enableAds', 'adSkipButtonEnabled', 'adsensePublisherId', 'adAutoAdsEnabled',
+          'adsTxtContent', 'adHeadMetaTags', 'adCustomGlobalCode',
+          'enableVisitPopup', 'maintenanceMode',
+          'seoTitle', 'seoDescription', 'seoKeywords', 'seoCanonicalUrl', 'seoOgImage',
+          'seoGoogleVerification', 'seoBingVerification', 'seoTwitterHandle', 'seoAllowIndex', 'seoAllowFollow',
+          'socialYoutube', 'socialTelegram', 'socialFacebook', 'socialTiktok', 'socialInstagram',
+          'enableCookieBanner', 'enableAdBlockNotice', 'defaultLanguage', 'contactEmail',
+          'updatedAt'
+        ]) &&
+        data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 60 &&
+        isOptString(data, 'tagline', 160) &&
+        isOptString(data, 'mainLogoUrl', 100000) &&
+        isOptString(data, 'subLogoUrl', 60000) &&
+        isOptString(data, 'footerCopyright', 120) &&
+        isOptString(data, 'developerCredit', 120) &&
+        (!('defaultTheme' in data) || data.defaultTheme in ['light', 'dark']) &&
+        data.adCountdownSeconds is number && data.adCountdownSeconds >= 0 && data.adCountdownSeconds <= 30 &&
+        data.enableAds is bool &&
+        isOptBool(data, 'adSkipButtonEnabled') &&
+        isOptString(data, 'adsensePublisherId', 40) &&
+        isOptBool(data, 'adAutoAdsEnabled') &&
+        isOptString(data, 'adsTxtContent', 5000) &&
+        isOptString(data, 'adHeadMetaTags', 4000) &&
+        isOptString(data, 'adCustomGlobalCode', 10000) &&
+        data.enableVisitPopup is bool &&
+        isOptBool(data, 'maintenanceMode') &&
+        data.seoTitle is string && data.seoTitle.size() >= 1 && data.seoTitle.size() <= 80 &&
+        data.seoDescription is string && data.seoDescription.size() <= 200 &&
+        isOptString(data, 'seoKeywords', 260) &&
+        isOptString(data, 'seoCanonicalUrl', 300) &&
+        isOptString(data, 'seoOgImage', 120000) &&
+        isOptString(data, 'seoGoogleVerification', 160) &&
+        isOptString(data, 'seoBingVerification', 160) &&
+        isOptString(data, 'seoTwitterHandle', 60) &&
+        isOptBool(data, 'seoAllowIndex') &&
+        isOptBool(data, 'seoAllowFollow') &&
+        isOptString(data, 'socialYoutube', 300) &&
+        isOptString(data, 'socialTelegram', 300) &&
+        isOptString(data, 'socialFacebook', 300) &&
+        isOptString(data, 'socialTiktok', 300) &&
+        isOptString(data, 'socialInstagram', 300) &&
+        isOptBool(data, 'enableCookieBanner') &&
+        isOptBool(data, 'enableAdBlockNotice') &&
+        (!('defaultLanguage' in data) || data.defaultLanguage in ['en', 'bn']) &&
+        isOptString(data, 'contactEmail', 160) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSiteStats(data) {
+      return data.keys().hasAll(['totalVisits', 'totalDownloads', 'totalViews', 'totalReviews']) &&
+        data.keys().hasOnly(['totalVisits', 'totalDownloads', 'totalViews', 'totalReviews', 'updatedAt']) &&
+        data.totalVisits is number && data.totalVisits >= 0 &&
+        data.totalDownloads is number && data.totalDownloads >= 0 &&
+        data.totalViews is number && data.totalViews >= 0 &&
+        data.totalReviews is number && data.totalReviews >= 0 &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['action', 'targetId', 'targetTitle', 'deviceType', 'createdAt']) &&
+        data.keys().hasOnly(['action', 'targetId', 'targetTitle', 'deviceType', 'createdAt']) &&
+        data.action in ['visit', 'view_file', 'download', 'review', 'like', 'search', 'admin_upload', 'admin_update', 'admin_delete'] &&
+        data.targetId is string && data.targetId.size() <= 128 &&
+        data.targetTitle is string && data.targetTitle.size() <= 160 &&
+        data.deviceType is string && data.deviceType.size() <= 40 &&
+        data.createdAt is timestamp;
+    }
+
+    // Action-based public metric increments on files
+    function isPublicFileMetricIncrement() {
+      let changed = incoming().diff(existing()).affectedKeys();
+      return (
+        (changed.hasOnly(['downloads']) && incoming().downloads == existing().downloads + 1) ||
+        (changed.hasOnly(['views']) && incoming().views == existing().views + 1) ||
+        (changed.hasOnly(['likes']) && incoming().likes == existing().likes + 1) ||
+        (changed.hasOnly(['ratingSum', 'ratingCount']) &&
+          incoming().ratingCount == existing().ratingCount + 1 &&
+          incoming().ratingSum >= existing().ratingSum + 1 &&
+          incoming().ratingSum <= existing().ratingSum + 5)
+      );
+    }
+
+    // Action-based public increments on siteStats (with optional server timestamp updatedAt)
+    function isPublicStatsIncrement() {
+      let changed = incoming().diff(existing()).affectedKeys();
+      let timeOk = !('updatedAt' in changed) || incoming().updatedAt == request.time;
+      return timeOk && (
+        ((changed.hasOnly(['totalVisits']) || changed.hasOnly(['totalVisits', 'updatedAt'])) && incoming().totalVisits == existing().totalVisits + 1) ||
+        ((changed.hasOnly(['totalDownloads']) || changed.hasOnly(['totalDownloads', 'updatedAt'])) && incoming().totalDownloads == existing().totalDownloads + 1) ||
+        ((changed.hasOnly(['totalViews']) || changed.hasOnly(['totalViews', 'updatedAt'])) && incoming().totalViews == existing().totalViews + 1) ||
+        ((changed.hasOnly(['totalReviews']) || changed.hasOnly(['totalReviews', 'updatedAt'])) && incoming().totalReviews == existing().totalReviews + 1)
+      );
+    }
+
+    function isPublicAdMetricIncrement() {
+      let changed = incoming().diff(existing()).affectedKeys();
+      let prevImp = ('impressions' in existing()) ? existing().impressions : 0;
+      let prevClk = ('clicks' in existing()) ? existing().clicks : 0;
+      return (
+        (changed.hasOnly(['impressions']) && incoming().impressions == prevImp + 1) ||
+        (changed.hasOnly(['clicks']) && incoming().clicks == prevClk + 1)
+      );
+    }
+
+    function isValidBrokenReport(data) {
+      return data.keys().hasAll(['fileId', 'fileTitle', 'reason', 'details', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['fileId', 'fileTitle', 'reason', 'details', 'status', 'createdAt']) &&
+        data.fileId is string && data.fileId.size() >= 1 && data.fileId.size() <= 128 &&
+        data.fileTitle is string && data.fileTitle.size() >= 1 && data.fileTitle.size() <= 140 &&
+        data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 64 &&
+        data.details is string && data.details.size() <= 500 &&
+        data.status in ['open', 'resolved'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFileRequest(data) {
+      return data.keys().hasAll(['title', 'categoryName', 'format', 'notes', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['title', 'categoryName', 'format', 'notes', 'status', 'createdAt']) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.categoryName is string && data.categoryName.size() <= 48 &&
+        data.format is string && data.format.size() <= 24 &&
+        data.notes is string && data.notes.size() <= 600 &&
+        data.status in ['pending', 'added', 'closed'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['kind', 'senderName', 'senderEmail', 'subject', 'message', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['kind', 'senderName', 'senderEmail', 'subject', 'message', 'targetUrl', 'status', 'createdAt']) &&
+        data.kind in ['contact', 'dmca'] &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        data.senderEmail is string && data.senderEmail.size() >= 3 && data.senderEmail.size() <= 160 &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 120 &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 1500 &&
+        isOptString(data, 'targetUrl', 500) &&
+        data.status in ['open', 'resolved'] &&
+        data.createdAt is timestamp;
+    }
+
+    // 1. Admins (strictly private; only owners/full admins can list or modify team; editors can only read own doc)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwnerOrFullAdmin() || (isSignedIn() && request.auth.uid == adminId));
+      allow list: if isOwnerOrFullAdmin();
+      allow create: if isOwnerOrFullAdmin() && isValidId(adminId) && isValidAdmin(incoming()) &&
+        (incoming().role != 'owner' || isBootstrappedOwner());
+      allow update: if isOwnerOrFullAdmin() && isValidId(adminId) && isValidAdmin(incoming()) &&
+        ((existing().role != 'owner' && incoming().role != 'owner') || isBootstrappedOwner());
+      allow delete: if isOwnerOrFullAdmin() && isValidId(adminId) &&
+        (existing().role != 'owner' || isBootstrappedOwner());
+    }
+
+    // 2. Categories (public read, admin write, owner/full-admin delete)
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create: if isOwnerOrFullAdmin() && isValidId(categoryId) && isValidCategory(incoming()) && incoming().createdAt == request.time;
+      allow update: if isOwnerOrFullAdmin() && isValidId(categoryId) && isValidCategory(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isOwnerOrFullAdmin() && isValidId(categoryId);
+    }
+
+    // 3. Files (public read, admin create/update, owner/full-admin delete, public strictly-bounded counter increments)
+    match /files/{fileId} {
+      allow get: if isValidId(fileId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(fileId) && isValidFile(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(fileId) && isValidFile(incoming()) && (
+        (isAdmin() && incoming().createdAt == existing().createdAt && incoming().createdBy == existing().createdBy && incoming().updatedAt == request.time) ||
+        isPublicFileMetricIncrement()
+      );
+      allow delete: if isOwnerOrFullAdmin() && isValidId(fileId);
+    }
+
+    // 4. Reviews (public read & create with existing parent file check, admin manage)
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if true;
+      allow create: if isValidId(reviewId) && isValidReview(incoming()) &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/files/$(incoming().fileId));
+      allow update: if isAdmin() && isValidId(reviewId) && isValidReview(incoming()) &&
+        incoming().fileId == existing().fileId && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(reviewId);
+    }
+
+    // 5. Notifications (public read, admin write)
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(notifId) && isValidNotification(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(notifId) && isValidNotification(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(notifId);
+    }
+
+    // 6. Ads (public read, owner/full-admin write, public strictly-bounded +1 impression/click counter)
+    match /ads/{adId} {
+      allow get: if isValidId(adId);
+      allow list: if true;
+      allow create: if isOwnerOrFullAdmin() && isValidId(adId) && isValidAd(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(adId) && isValidAd(incoming()) && (
+        (isOwnerOrFullAdmin() && incoming().updatedAt == request.time) ||
+        isPublicAdMetricIncrement()
+      );
+      allow delete: if isOwnerOrFullAdmin() && isValidId(adId);
+    }
+
+    // 7. Site settings (public get for global config, owner/full-admin write)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'global' || isAdmin());
+      allow list: if isOwnerOrFullAdmin();
+      allow create: if isOwnerOrFullAdmin() && isValidId(settingId) && isValidSettings(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isOwnerOrFullAdmin() && isValidId(settingId) && isValidSettings(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isOwnerOrFullAdmin() && isValidId(settingId);
+    }
+
+    // 8. Site stats (public get for global counters, strictly bounded +1 updates)
+    match /siteStats/{statId} {
+      allow get: if isValidId(statId) && (statId == 'global' || isAdmin());
+      allow list: if isOwnerOrFullAdmin();
+      allow create: if isValidId(statId) && statId == 'global' && isValidSiteStats(incoming()) && (
+        isOwnerOrFullAdmin() ||
+        (incoming().totalVisits <= 1 && incoming().totalDownloads == 0 && incoming().totalViews == 0 && incoming().totalReviews == 0)
+      );
+      allow update: if isValidId(statId) && statId == 'global' && isValidSiteStats(incoming()) && (
+        isOwnerOrFullAdmin() || isPublicStatsIncrement()
+      );
+      allow delete: if isOwnerOrFullAdmin() && isValidId(statId);
+    }
+
+    // 9. Activity logs (public create for monitoring, admin read/list, owner/full-admin delete)
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isValidActivityLog(incoming()) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isOwnerOrFullAdmin() && isValidId(logId);
+    }
+
+    // 10. Broken link reports (public create only, strictly private to admins)
+    match /brokenReports/{reportId} {
+      allow get: if isValidId(reportId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(reportId) && isValidBrokenReport(incoming()) && incoming().status == 'open' && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(reportId) && isValidBrokenReport(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // 11. File requests (public create only, strictly private to admins)
+    match /fileRequests/{requestId} {
+      allow get: if isValidId(requestId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(requestId) && isValidFileRequest(incoming()) && incoming().status == 'pending' && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(requestId) && isValidFileRequest(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    // 12. Contact & DMCA messages (public create only, strictly private to admins)
+    match /contactMessages/{messageId} {
+      allow get: if isValidId(messageId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(messageId) && isValidContactMessage(incoming()) && incoming().status == 'open' && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(messageId) && isValidContactMessage(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(messageId);
+    }
+  }
+}

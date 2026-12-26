@@ -1,0 +1,6 @@
+{
+  "name": "PotoBox",
+  "description": "Fast, login-free file and app download portal with categorized collections, user ratings and reviews, instant notifications, ad placements, SEO tools, and a Firebase-powered admin panel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
